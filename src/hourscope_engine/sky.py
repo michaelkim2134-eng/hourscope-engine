@@ -90,6 +90,8 @@ def signed_diff(a: float, b: float) -> float:
 
 def bisect_root(f, lo: float, hi: float, tol: float = 1e-6) -> float:
     """Find t in [lo, hi] where f changes sign (f(lo) and f(hi) differ in sign)."""
+    if hi < lo:  # reversed bounds would stop the loop after one step
+        lo, hi = hi, lo
     flo = f(lo)
     for _ in range(60):
         mid = (lo + hi) / 2

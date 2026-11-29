@@ -1,14 +1,16 @@
 """Moon phase, tithi, sign changes and void-of-course."""
 
 import random
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import swisseph as swe
 
 from hourscope_engine.lunar import (
-    ASPECT_ANGLES, moon_aspect_times, moon_state, next_moon_ingress, phase_of, tithi_of,
-    void_of_course_window,
+    ASPECT_ANGLES, moon_aspect_times, moon_state, next_moon_ingress, phase_of,
+    previous_moon_ingress, tithi_of, void_of_course_window,
 )
-from hourscope_engine.sky import PLANET_IDS, longitude_of, signed_diff
+from hourscope_engine.sky import PLANET_IDS, datetime_from_jd, jd_from_datetime, longitude_of, signed_diff
 
 ECLIPSE_NEW_MOON = swe.julday(2024, 4, 8, 18 + 21 / 60)  # verified in test_charts.py
 
@@ -36,6 +38,34 @@ def test_moon_ingress_lands_on_a_sign_boundary():
         lon = longitude_of("Moon", t)[0]
         assert min(lon % 30, 30 - lon % 30) < 0.001
         assert 0 < t - jd < 2.8  # the Moon spends about 2.5 days in a sign
+
+
+def test_previous_ingress_matches_next_ingress():
+    """Searching backwards must find the same instant as searching forwards.
+
+    Regression: previous_moon_ingress once passed bisect_root its bounds in the
+    wrong order, so it stopped after one step and could be ~30 minutes off.
+    """
+    rng = random.Random(7)
+    for _ in range(25):
+        jd = 2419403.5 + rng.random() * (2462502.5 - 2419403.5)  # 1910-2030
+        prev = previous_moon_ingress(jd)
+        assert 0 < jd - prev < 2.8
+        assert abs(next_moon_ingress(prev - 0.1) - prev) * 86400 < 1  # within a second
+        lon = longitude_of("Moon", prev)[0]
+        assert min(lon % 30, 30 - lon % 30) < 0.001
+
+
+def test_moon_enters_cancer_on_2026_11_26():
+    """Known ingress: Moon enters Cancer at 5:51:09 AM America/New_York."""
+    ny = ZoneInfo("America/New_York")
+    expected = datetime(2026, 11, 26, 5, 51, 9, tzinfo=ny)
+    jd = jd_from_datetime(datetime(2026, 11, 26, 12, 0, tzinfo=ny))
+    prev = previous_moon_ingress(jd)
+    assert int(longitude_of("Moon", prev + 1e-4)[0] // 30) == 3  # Cancer
+    assert abs((datetime_from_jd(prev) - expected).total_seconds()) <= 1
+    nxt = next_moon_ingress(jd_from_datetime(datetime(2026, 11, 25, 12, 0, tzinfo=ny)))
+    assert abs((nxt - prev) * 86400) < 1
 
 
 def test_aspect_times_are_exact():

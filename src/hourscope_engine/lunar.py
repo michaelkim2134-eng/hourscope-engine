@@ -70,12 +70,14 @@ def next_moon_ingress(jd: float) -> float:
 
 
 def previous_moon_ingress(jd: float) -> float:
+    """When the Moon entered its current (tropical) sign."""
     start = _moon_sign_index(jd)
     step = 2 / 24
     t = jd
     while _moon_sign_index(t - step) == start:
         t -= step
-    return bisect_root(lambda x: 0.5 if _moon_sign_index(x) == start else -0.5, t, t - step, 1e-6)
+    # The ingress lies in [t - step, t]; bisect_root needs lo < hi.
+    return bisect_root(lambda x: 0.5 if _moon_sign_index(x) == start else -0.5, t - step, t, 1e-6)
 
 
 def moon_aspect_times(start: float, end: float) -> list[tuple[float, str, float]]:
